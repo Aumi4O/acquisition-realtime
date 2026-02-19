@@ -1,0 +1,193 @@
+version: '3.8'
+
+services:
+  # ============== Infrastructure ==============
+  
+  postgres:
+    image: postgres:15-alpine
+    container_name: acquisition-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: acquisition
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: acquisition-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ============== Services ==============
+  
+  ingestion:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-ingestion
+    command: python -m services.ingestion.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8000
+      - LOG_LEVEL=INFO
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+  enrichment:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-enrichment
+    command: python -m services.enrichment.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8001
+      - LOG_LEVEL=INFO
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+  scoring:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-scoring
+    command: python -m services.scoring.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8002
+      - LOG_LEVEL=INFO
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+  router:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-router
+    command: python -m services.router.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8003
+      - LOG_LEVEL=INFO
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+  outreach:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-outreach
+    command: python -m services.outreach.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8004
+      - LOG_LEVEL=INFO
+    ports:
+      - "8004:8004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+  funnels:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-funnels
+    command: python -m services.funnels.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8005
+      - LOG_LEVEL=INFO
+    ports:
+      - "8005:8005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+  analytics:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: acquisition-analytics
+    command: python -m services.analytics.service
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/acquisition
+      - REDIS_URL=redis://redis:6379
+      - API_PORT=8006
+      - LOG_LEVEL=INFO
+    ports:
+      - "8006:8006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  default:
+    name: acquisition-network

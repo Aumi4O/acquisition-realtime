@@ -1,0 +1,80 @@
+# Render.com Blueprint
+# Deploy: Connect repo → Render auto-detects this file
+
+services:
+  # Main API & Webhook Handler
+  - type: web
+    name: acquisition-api
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: MAILGUN_API_KEY
+        sync: false
+      - key: MAILGUN_DOMAIN
+        value: leadagentsstudio.com
+      - key: MAILGUN_WEBHOOK_SIGNING_KEY
+        sync: false
+      - key: EMAIL_FROM_ADDRESS
+        value: support@leadagentsstudio.com
+      - key: EMAIL_FROM_NAME
+        value: Lead Agents Studio
+      - key: BRIGHTDATA_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+    healthCheckPath: /health
+    autoDeploy: true
+
+  # Background Worker - Runs scheduled jobs
+  - type: worker
+    name: acquisition-worker
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python worker.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: MAILGUN_API_KEY
+        sync: false
+      - key: MAILGUN_DOMAIN
+        value: leadagentsstudio.com
+      - key: EMAIL_FROM_ADDRESS
+        value: support@leadagentsstudio.com
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: BRIGHTDATA_API_KEY
+        sync: false
+
+  # Cron Job - Scheduled pipeline runs
+  - type: cron
+    name: pipeline-morning
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python pipeline.py
+    schedule: "0 9 * * *"  # 9 AM UTC daily
+    envVars:
+      - key: MAILGUN_API_KEY
+        sync: false
+      - key: MAILGUN_DOMAIN
+        value: leadagentsstudio.com
+
+  - type: cron
+    name: pipeline-afternoon
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python pipeline.py
+    schedule: "0 15 * * *"  # 3 PM UTC daily
+    envVars:
+      - key: MAILGUN_API_KEY
+        sync: false
+      - key: MAILGUN_DOMAIN
+        value: leadagentsstudio.com
+
+databases:
+  - name: acquisition-db
+    plan: free
+    databaseName: acquisition
+    user: acquisition

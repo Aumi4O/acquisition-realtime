@@ -1,0 +1,152 @@
+# Real-Time Event-Driven Acquisition System
+# Full microservices deployment on Render
+
+databases:
+  - name: acquisition-db
+    databaseName: acquisition
+    user: acquisition
+    plan: free
+    region: oregon
+    ipAllowList: []
+
+  - name: acquisition-redis
+    plan: free
+    region: oregon
+    ipAllowList: []
+
+services:
+  # Ingestion Service - Receives BrightData webhooks
+  - type: web
+    name: ingestion-service
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd services/ingestion && uvicorn service:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: REDIS_URL
+        fromDatabase:
+          name: acquisition-redis
+          property: connectionString
+      - key: DATABASE_URL
+        fromDatabase:
+          name: acquisition-db
+          property: connectionString
+      - key: BRIGHTDATA_API_KEY
+        sync: false
+      - key: BRIGHTDATA_ZONE
+        sync: false
+      - key: BRIGHTDATA_WEBHOOK_SECRET
+        sync: false
+    healthCheckPath: /health
+
+  # Enrichment Service - Enriches and deduplicates leads
+  - type: web
+    name: enrichment-service
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd services/enrichment && uvicorn service:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: REDIS_URL
+        fromDatabase:
+          name: acquisition-redis
+          property: connectionString
+      - key: DATABASE_URL
+        fromDatabase:
+          name: acquisition-db
+          property: connectionString
+      - key: BRIGHTDATA_API_KEY
+        sync: false
+    healthCheckPath: /health
+
+  # Scoring Service - Scores leads against ICP
+  - type: web
+    name: scoring-service
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd services/scoring && uvicorn service:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: REDIS_URL
+        fromDatabase:
+          name: acquisition-redis
+          property: connectionString
+      - key: DATABASE_URL
+        fromDatabase:
+          name: acquisition-db
+          property: connectionString
+    healthCheckPath: /health
+
+  # Router Service - Routes to offers
+  - type: web
+    name: router-service
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd services/router && uvicorn service:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: REDIS_URL
+        fromDatabase:
+          name: acquisition-redis
+          property: connectionString
+      - key: DATABASE_URL
+        fromDatabase:
+          name: acquisition-db
+          property: connectionString
+      - key: OPENAI_API_KEY
+        sync: false
+    healthCheckPath: /health
+
+  # Outreach Service - Sends emails via Mailgun
+  - type: web
+    name: outreach-service
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd services/outreach && uvicorn service:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: REDIS_URL
+        fromDatabase:
+          name: acquisition-redis
+          property: connectionString
+      - key: DATABASE_URL
+        fromDatabase:
+          name: acquisition-db
+          property: connectionString
+      - key: MAILGUN_API_KEY
+        sync: false
+      - key: MAILGUN_DOMAIN
+        value: trustedpartnerhub.com
+      - key: MAILGUN_WEBHOOK_SIGNING_KEY
+        sync: false
+      - key: EMAIL_FROM_ADDRESS
+        value: support@trustedpartnerhub.com
+      - key: EMAIL_FROM_NAME
+        value: Lead Agents Studio
+    healthCheckPath: /health
+
+  # Analytics Service - LLM brain + metrics
+  - type: web
+    name: analytics-service
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd services/analytics && uvicorn service:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: REDIS_URL
+        fromDatabase:
+          name: acquisition-redis
+          property: connectionString
+      - key: DATABASE_URL
+        fromDatabase:
+          name: acquisition-db
+          property: connectionString
+      - key: OPENAI_API_KEY
+        sync: false
+    healthCheckPath: /health
