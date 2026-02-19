@@ -1,80 +1,43 @@
-# Render.com Blueprint
-# Deploy: Connect repo → Render auto-detects this file
+# Real-Time Event-Driven Acquisition System
+# Render Blueprint - Deploy all services at once
 
 services:
-  # Main API & Webhook Handler
+  # Ingestion Service - Listens for BrightData webhooks 24/7
   - type: web
-    name: acquisition-api
+    name: ingestion-svc
     runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    region: oregon
+    plan: free
+    buildCommand: pip install fastapi uvicorn requests redis asyncpg sqlalchemy aiohttp
+    startCommand: python -m services.ingestion.service
     envVars:
       - key: PYTHON_VERSION
         value: "3.11"
-      - key: MAILGUN_API_KEY
-        sync: false
-      - key: MAILGUN_DOMAIN
-        value: leadagentsstudio.com
-      - key: MAILGUN_WEBHOOK_SIGNING_KEY
-        sync: false
-      - key: EMAIL_FROM_ADDRESS
-        value: support@leadagentsstudio.com
-      - key: EMAIL_FROM_NAME
-        value: Lead Agents Studio
       - key: BRIGHTDATA_API_KEY
         sync: false
-      - key: OPENAI_API_KEY
+      - key: BRIGHTDATA_WEBHOOK_SECRET
         sync: false
     healthCheckPath: /health
     autoDeploy: true
 
-  # Background Worker - Runs scheduled jobs
-  - type: worker
-    name: acquisition-worker
+  # Outreach Service - Sends emails via Mailgun
+  - type: web
+    name: outreach-svc
     runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python worker.py
+    region: oregon
+    plan: free
+    buildCommand: pip install fastapi uvicorn requests redis asyncpg sqlalchemy aiohttp jinja2
+    startCommand: python -m services.outreach.service
     envVars:
       - key: PYTHON_VERSION
         value: "3.11"
       - key: MAILGUN_API_KEY
         sync: false
       - key: MAILGUN_DOMAIN
-        value: leadagentsstudio.com
+        value: trustedpartnerhub.com
       - key: EMAIL_FROM_ADDRESS
-        value: support@leadagentsstudio.com
-      - key: OPENAI_API_KEY
-        sync: false
-      - key: BRIGHTDATA_API_KEY
-        sync: false
-
-  # Cron Job - Scheduled pipeline runs
-  - type: cron
-    name: pipeline-morning
-    runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python pipeline.py
-    schedule: "0 9 * * *"  # 9 AM UTC daily
-    envVars:
-      - key: MAILGUN_API_KEY
-        sync: false
-      - key: MAILGUN_DOMAIN
-        value: leadagentsstudio.com
-
-  - type: cron
-    name: pipeline-afternoon
-    runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python pipeline.py
-    schedule: "0 15 * * *"  # 3 PM UTC daily
-    envVars:
-      - key: MAILGUN_API_KEY
-        sync: false
-      - key: MAILGUN_DOMAIN
-        value: leadagentsstudio.com
-
-databases:
-  - name: acquisition-db
-    plan: free
-    databaseName: acquisition
-    user: acquisition
+        value: support@trustedpartnerhub.com
+      - key: EMAIL_FROM_NAME
+        value: Lead Agents Studio
+    healthCheckPath: /health
+    autoDeploy: true
